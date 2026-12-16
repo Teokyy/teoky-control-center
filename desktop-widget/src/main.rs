@@ -37,18 +37,22 @@ fn reload(hwnd: HWND) {
     }
     unsafe { let _ = InvalidateRect(hwnd, None, true); }
 }
-unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, _height: i32, _weight: i32) {
+unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, height: i32, weight: i32) {
     let wide: Vec<u16> = value.encode_utf16().collect();
-    let old = SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
-    // Use an opaque background matching the card. This avoids the black text
-    // rectangles seen when the DWM backdrop is unavailable or not initialized.
-    let _ = SetBkMode(hdc, OPAQUE);
-    let old_color = SetBkColor(hdc, COLORREF(0x00252220));
-    SetTextColor(hdc, COLORREF(color));
-    let _ = TextOutW(hdc, x, y, &wide);
-    SetBkColor(hdc, old_color);
+    // Transparent glyph background is essential: OPAQUE mode painted a dark
+    // rectangle behind every line and made the text look selected/corrupted.
     let _ = SetBkMode(hdc, TRANSPARENT);
-    SelectObject(hdc, old);
+    let font = CreateFontW(
+        height, 0, 0, 0, weight, 0, 0, 0,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, w!("Segoe UI")
+    );
+    let old_font = SelectObject(hdc, font);
+    let old_color = SetTextColor(hdc, COLORREF(color));
+    let _ = TextOutW(hdc, x, y, &wide);
+    SetTextColor(hdc, old_color);
+    SelectObject(hdc, old_font);
+    let _ = DeleteObject(HGDIOBJ(font.0));
 }
 unsafe fn configure_glass(hwnd: HWND) {
     // Windows 11 system-managed transient backdrop; no desktop screenshot pipeline.
@@ -67,10 +71,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let hdc = BeginPaint(hwnd, &mut ps);
             let mut rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut rc);
-            // Paint every frame explicitly; never leave stale pixels from a prior frame.
-            let card = CreateSolidBrush(COLORREF(0x00252220));
-            let _ = FillRect(hdc, &rc, card);
-            let _ = DeleteObject(HGDIOBJ(card.0));
+            // Let DWM render the system backdrop; only draw foreground content here.
+            // Filling the client rect would cover the acrylic/mica backdrop.
             text(hdc, 24, 22, "TEOKY", 0x00ffffff, 17, 700);
             text(hdc, 24, 55, "Сегодня", 0x00ffffff, 29, 600);
             if let Some(s) = state() {
