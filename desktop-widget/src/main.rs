@@ -65,20 +65,20 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let mut rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut rc);
             // Keep the client transparent so the DWM system backdrop remains visible.
-            text(hdc, 24, 22, "TEOKY", 0x00ffffff), 17, 700);
-            text(hdc, 24, 55, "Сегодня", 0x00ffffff), 29, 600);
+            text(hdc, 24, 22, "TEOKY", 0x00ffffff, 17, 700);
+            text(hdc, 24, 55, "Сегодня", 0x00ffffff, 29, 600);
             if let Some(s) = state() {
                 let s = s.borrow();
                 let (open, done) = s.store.counts().unwrap_or((0, 0));
                 text(hdc, 24, 105, &format!("{open} осталось  ·  {done} выполнено"),
-                    0x00c5c1bb), 14, 400);
+                    0x00c5c1bb, 14, 400);
                 if s.tasks.is_empty() {
-                    text(hdc, 24, TOP, "На сегодня задач пока нет", 0x00e2ded8), 15, 400);
-                    text(hdc, 24, TOP + 27, "Нажми N, чтобы добавить дело", 0x00aaa49d), 12, 400);
+                    text(hdc, 24, TOP, "На сегодня задач пока нет", 0x00e2ded8, 15, 400);
+                    text(hdc, 24, TOP + 27, "Нажми N, чтобы добавить дело", 0x00aaa49d, 12, 400);
                 } else {
                     for (i, task) in s.tasks.iter().enumerate() {
                         let y = TOP + i as i32 * ROW;
-                        let color = if task.done { 0x008acb75) } else { 0x00d7d2ca) };
+                        let color = if task.done { 0x008acb75 } else { 0x00d7d2ca };
                         let pen = CreatePen(PS_SOLID, 1, color);
                         let old_pen = SelectObject(hdc, pen);
                         let old_brush = SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
@@ -88,18 +88,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         let _ = DeleteObject(HGDIOBJ(pen.0));
                         let label = if task.done { format!("✓ {}", task.title) } else { task.title.clone() };
                         text(hdc, 54, y + 2, &label,
-                            if task.done { 0x009b9b9b) } else { 0x00ffffff) }, 14, 500);
+                            if task.done { 0x009b9b9b } else { 0x00ffffff }, 14, 500);
                         if let Some(due) = &task.due_at {
-                            text(hdc, 54, y + 19, due, 0x00aaa49d), 10, 400);
+                            text(hdc, 54, y + 19, due, 0x00aaa49d, 10, 400);
                         }
                     }
                 }
                 if s.adding {
-                    text(hdc, 24, HEIGHT - 70, &format!("Новое дело: {}", s.input), 0x00ffffff), 14, 500);
-                    text(hdc, 24, HEIGHT - 43, "Enter — сохранить · Esc — отмена", 0x00aaa49d), 11, 400);
+                    text(hdc, 24, HEIGHT - 70, &format!("Новое дело: {}", s.input), 0x00ffffff, 14, 500);
+                    text(hdc, 24, HEIGHT - 43, "Enter — сохранить · Esc — отмена", 0x00aaa49d, 11, 400);
                 } else {
                     text(hdc, 24, HEIGHT - 43, "N — добавить · нажми на задачу — выполнить",
-                        0x00aaa49d), 11, 400);
+                        0x00aaa49d, 11, 400);
                 }
             }
             EndPaint(hwnd, &ps);
@@ -171,7 +171,7 @@ unsafe fn attach_to_desktop(hwnd: HWND) {
     let progman = FindWindowW(w!("Progman"), PCWSTR::null()).unwrap_or_default();
     if !progman.0.is_null() {
         let mut result = 0usize;
-        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1),
+        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD, LPARAM(1),
             SMTO_NORMAL, 1000, Some(&mut result));
     }
     let mut host = HWND(std::ptr::null_mut());
