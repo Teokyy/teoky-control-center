@@ -191,7 +191,7 @@ fn main() {
             ..Default::default()
         };
         RegisterClassW(&wc);
-        let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, CLASS, w!("TEOKY — Сегодня"),
+        let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW, CLASS, w!("TEOKY — Сегодня"),
             WS_POPUP, 40, 80, WIDTH, HEIGHT, None, None, instance, None) {
             Ok(hwnd) => hwnd,
             Err(error) => {
