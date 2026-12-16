@@ -935,7 +935,11 @@ fn apply_native_glass_backdrop() {
     #[link(name = "user32")]
     extern "system" {
         fn FindWindowW(class_name: *const u16, window_name: *const u16) -> Hwnd;
-        fn SetWindowCompositionAttribute(hwnd: Hwnd, data: *mut WindowCompositionAttributeData) -> i32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(module_name: *const u16) -> Hwnd;
+        fn GetProcAddress(module: Hwnd, proc_name: *const u8) -> *mut c_void;
     }
     #[link(name = "dwmapi")]
     extern "system" {
@@ -974,7 +978,19 @@ fn apply_native_glass_backdrop() {
             data: &mut policy as *mut _ as *mut c_void,
             size: std::mem::size_of::<AccentPolicy>(),
         };
-        let _ = unsafe { SetWindowCompositionAttribute(hwnd, &mut data) };
+        // SetWindowCompositionAttribute is exported by user32.dll but is not
+        // available through every Windows SDK import library. Resolve it at runtime.
+        let module_name: Vec<u16> = "user32.dll".encode_utf16().chain(Some(0)).collect();
+        let proc_name = b"SetWindowCompositionAttribute\\0";
+        let module = unsafe { GetModuleHandleW(module_name.as_ptr()) };
+        if !module.is_null() {
+            let address = unsafe { GetProcAddress(module, proc_name.as_ptr()) };
+            if !address.is_null() {
+                let set_composition: unsafe extern "system" fn(Hwnd, *mut WindowCompositionAttributeData) -> i32 =
+                    unsafe { std::mem::transmute(address) };
+                let _ = unsafe { set_composition(hwnd, &mut data) };
+            }
+        }
     }
 
     applied.store(true, Ordering::Relaxed);
