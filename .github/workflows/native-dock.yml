@@ -1,0 +1,26 @@
+name: Native Windows Dock
+on:
+  push:
+    branches: [rewrite/native-win32-dock]
+    paths: ['native-dock/**', '.github/workflows/native-dock.yml']
+  pull_request:
+    paths: ['native-dock/**', '.github/workflows/native-dock.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S native-dock -B native-dock/build -A x64
+      - name: Build
+        run: cmake --build native-dock/build --config Release
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: TEOKY-Native-Dock-windows-x64
+          path: native-dock/build/Release/teoky-dock.exe
+          if-no-files-found: error
+          retention-days: 14
