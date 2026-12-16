@@ -4,9 +4,10 @@ Native Windows 11 desktop task widget written in Rust.
 
 ## First functional milestone
 
-- Hosted on Explorer's desktop WorkerW layer: ordinary application windows cover it, and it is visible again when the desktop is exposed.
+- Runs as a standalone, normal, movable desktop window; it is not attached to the taskbar or forced above other applications.
+- Restores the last saved window position and clamps it to the visible screen area.
 - Uses the Windows 11 system transient backdrop and rounded corners; no desktop screenshots or CPU frame copies.
-- SQLite persistence in `%APPDATA%\\TEOKY\\desktop-widget.sqlite3`.
+- SQLite persistence under the Windows application data directory.
 - Shows up to eight tasks. Click a task to toggle completion.
 - Press **N** to add a task, **Enter** to save, **Esc** to cancel.
 - No WebView, polling loop, or continuous animation loop.

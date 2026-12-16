@@ -5,7 +5,7 @@ use tasks::{Task, TaskStore};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
-        Foundation::{BOOL, COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::{Dwm::{DwmSetWindowAttribute, DWMWINDOWATTRIBUTE}, Gdi::*},
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::*,
@@ -23,6 +23,7 @@ struct State {
     tasks: Vec<Task>,
     input: String,
     adding: bool,
+    error: Option<String>,
 }
 thread_local! {
     static STATE: RefCell<Option<Rc<RefCell<State>>>> = const { RefCell::new(None) };
@@ -32,8 +33,14 @@ fn state() -> Option<Rc<RefCell<State>>> {
 }
 fn reload(hwnd: HWND) {
     if let Some(s) = state() {
-        let tasks = { s.borrow().store.list().ok() };
-        if let Some(tasks) = tasks { s.borrow_mut().tasks = tasks; }
+        match s.borrow().store.list() {
+            Ok(tasks) => {
+                let mut state = s.borrow_mut();
+                state.tasks = tasks;
+                state.error = None;
+            }
+            Err(error) => s.borrow_mut().error = Some(format!("Не удалось прочитать задачи: {error}")),
+        }
     }
     unsafe { let _ = InvalidateRect(hwnd, None, true); }
 }
@@ -44,8 +51,12 @@ unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, height: i32, w
     let _ = SetBkMode(hdc, TRANSPARENT);
     let font = CreateFontW(
         height, 0, 0, 0, weight, 0, 0, 0,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, w!("Segoe UI")
+        DEFAULT_CHARSET.0 as u32,
+        OUT_DEFAULT_PRECIS.0 as u32,
+        CLIP_DEFAULT_PRECIS.0 as u32,
+        CLEARTYPE_QUALITY.0 as u32,
+        (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
+        w!("Segoe UI")
     );
     let old_font = SelectObject(hdc, font);
     let old_color = SetTextColor(hdc, COLORREF(color));
@@ -109,19 +120,25 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     text(hdc, 24, HEIGHT - 43, "N — добавить · нажми на задачу — выполнить",
                         0x00aaa49d, 11, 400);
                 }
+                if let Some(error) = &s.error {
+                    text(hdc, 24, HEIGHT - 18, error, 0x00f0a5a5, 10, 500);
+                }
             }
-            EndPaint(hwnd, &ps);
+            let _ = EndPaint(hwnd, &ps);
             LRESULT(0)
         }
         WM_LBUTTONUP => {
             let y = (lp.0 as u32 >> 16) as i32;
             if let Some(s) = state() {
                 let mut s = s.borrow_mut();
-                if y >= TOP && y < TOP + ROW * s.tasks.len() as i32 {
+                if !s.adding && y >= TOP && y < TOP + ROW * s.tasks.len() as i32 {
                     let idx = ((y - TOP) / ROW) as usize;
                     if let Some(task) = s.tasks.get(idx) {
                         let id = task.id.clone();
-                        let _ = s.store.toggle(&id);
+                        match s.store.toggle(&id) {
+                            Ok(()) => s.error = None,
+                            Err(error) => s.error = Some(format!("Не удалось изменить задачу: {error}")),
+                        }
                     }
                 }
             }
@@ -132,13 +149,25 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             if let Some(s) = state() {
                 let mut s = s.borrow_mut();
                 match wp.0 as u32 {
-                    0x4e if !s.adding => { s.adding = true; s.input.clear(); }
+                    0x4e if !s.adding => {
+                        s.adding = true;
+                        s.input.clear();
+                    }
                     x if x == 0x1B => { s.adding = false; s.input.clear(); }
                     x if x == 0x0D && s.adding => {
                         let title = s.input.clone();
-                        let _ = s.store.add(&title);
-                        s.input.clear();
-                        s.adding = false;
+                        if title.trim().is_empty() {
+                            s.error = Some("Введите название задачи".to_string());
+                        } else {
+                            match s.store.add(&title) {
+                                Ok(()) => {
+                                    s.input.clear();
+                                    s.adding = false;
+                                    s.error = None;
+                                }
+                                Err(error) => s.error = Some(format!("Не удалось сохранить задачу: {error}")),
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -156,6 +185,48 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 }
             }
             let _ = InvalidateRect(hwnd, None, true);
+            LRESULT(0)
+        }
+        WM_SETFOCUS => {
+            let _ = InvalidateRect(hwnd, None, true);
+            LRESULT(0)
+        }
+        WM_KILLFOCUS => {
+            if let Some(s) = state() {
+                let mut s = s.borrow_mut();
+                if s.adding {
+                    s.adding = false;
+                }
+            }
+            let _ = InvalidateRect(hwnd, None, true);
+            LRESULT(0)
+        }
+        WM_NCHITTEST => {
+            let mut point = POINT {
+                x: (lp.0 as u32 & 0xffff) as i16 as i32,
+                y: ((lp.0 as u32 >> 16) & 0xffff) as i16 as i32,
+            };
+            let _ = ScreenToClient(hwnd, &mut point);
+            if point.y >= 0 && point.y < 70 {
+                LRESULT(HTCAPTION as isize)
+            } else {
+                DefWindowProcW(hwnd, msg, wp, lp)
+            }
+        }
+        WM_MOVE => {
+            if let Some(s) = state() {
+                let mut rect = RECT::default();
+                if unsafe { GetWindowRect(hwnd, &mut rect) }.is_ok() {
+                    let _ = s.borrow().store.set_setting(
+                        "window_x",
+                        &rect.left.to_string(),
+                    );
+                    let _ = s.borrow().store.set_setting(
+                        "window_y",
+                        &rect.top.to_string(),
+                    );
+                }
+            }
             LRESULT(0)
         }
         WM_ERASEBKGND => {
@@ -177,9 +248,12 @@ fn main() {
             return;
         }
     };
-    let tasks = store.list().unwrap_or_default();
+    let (tasks, initial_error) = match store.list() {
+        Ok(tasks) => (tasks, None),
+        Err(error) => (Vec::new(), Some(format!("Не удалось прочитать задачи: {error}"))),
+    };
     STATE.with(|slot| *slot.borrow_mut() = Some(Rc::new(RefCell::new(State {
-        store, tasks, input: String::new(), adding: false
+        store, tasks, input: String::new(), adding: false, error: initial_error,
     }))));
     unsafe {
         let instance = GetModuleHandleW(None).expect("GetModuleHandleW").into();
@@ -191,8 +265,20 @@ fn main() {
             ..Default::default()
         };
         RegisterClassW(&wc);
+        let saved_x = STATE.with(|slot| slot.borrow().as_ref().and_then(|state| {
+            state.borrow().store.get_setting("window_x").ok().flatten()
+        }).and_then(|value| value.parse::<i32>().ok()));
+        let saved_y = STATE.with(|slot| slot.borrow().as_ref().and_then(|state| {
+            state.borrow().store.get_setting("window_y").ok().flatten()
+        }).and_then(|value| value.parse::<i32>().ok()));
+        let screen_width = GetSystemMetrics(SM_CXSCREEN);
+        let screen_height = GetSystemMetrics(SM_CYSCREEN);
+        let mut x = saved_x.unwrap_or(40);
+        let mut y = saved_y.unwrap_or(80);
+        x = x.clamp(0, (screen_width - WIDTH).max(0));
+        y = y.clamp(0, (screen_height - HEIGHT).max(0));
         let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW, CLASS, w!("TEOKY — Сегодня"),
-            WS_POPUP, 40, 80, WIDTH, HEIGHT, None, None, instance, None) {
+            WS_POPUP, x, y, WIDTH, HEIGHT, None, None, instance, None) {
             Ok(hwnd) => hwnd,
             Err(error) => {
                 let message = format!("Не удалось создать окно TEOKY:\n{error}");
