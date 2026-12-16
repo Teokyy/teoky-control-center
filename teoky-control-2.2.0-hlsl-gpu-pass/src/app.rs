@@ -45,6 +45,7 @@ pub struct TeokyApp {
     payment_note: String,
     payment_due: String,
     payment_cadence: String,
+    dock_expanded: bool,
     #[cfg(target_os = "windows")]
     desktop_capture: crate::desktop_capture::DesktopCapture,
     #[cfg(target_os = "windows")]
@@ -97,6 +98,7 @@ impl TeokyApp {
             payment_category: String::new(), payment_note: String::new(),
             payment_due: Local::now().date_naive().format("%Y-%m-%d").to_string(),
             payment_cadence: "monthly".into(),
+            dock_expanded: false,
             #[cfg(target_os = "windows")]
             desktop_capture,
             #[cfg(target_os = "windows")]
@@ -695,22 +697,53 @@ impl eframe::App for TeokyApp {
         #[cfg(target_os = "windows")]
         apply_native_glass_backdrop();
         if ctx.input(|i| i.time) % 30.0 < 0.3 { self.check_due_notifications(); }
-        #[cfg(target_os = "windows")]
-        {
-            self.update_desktop_scene(ctx);
-            if self.liquid_glass_enabled {
-                let rect = ctx.screen_rect();
-                let scene = std::sync::Arc::clone(&self.desktop_scene);
-                let renderer = std::sync::Arc::clone(&self.glass_renderer);
-                egui::Area::new(egui::Id::new("teoky-liquid-glass-render"))
-                    .order(egui::Order::Background)
-                    .fixed_pos(rect.min)
-                    .show(ctx, |ui| {
-                        ui.set_min_size(rect.size());
-                        ui.painter().add(crate::liquid_glass_renderer::callback(rect, scene, renderer));
+        // The old screenshot/readback renderer is deliberately disconnected.
+        // It caused multi-second frame latency and displayed a flipped desktop image.
+        if !self.dock_expanded {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new()
+                    .fill(egui::Color32::from_rgba_unmultiplied(19, 23, 31, 218))
+                    .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(190, 210, 235, 70)))
+                    .corner_radius(egui::CornerRadius::same(26))
+                    .inner_margin(egui::Margin::symmetric(22, 14)))
+                .show(ctx, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.label(egui::RichText::new("◈ TEOKY").size(19.0).strong().color(egui::Color32::WHITE));
+                        ui.separator();
+                        let active = self.tasks.iter().filter(|t| !t.done).count();
+                        let overdue = self.tasks.iter().filter(|t| !t.done && t.due_at.as_ref()
+                            .and_then(|v| chrono::DateTime::parse_from_rfc3339(v).ok())
+                            .map(|v| v.with_timezone(&Local) < Local::now()).unwrap_or(false)).count();
+                        ui.label(egui::RichText::new(format!("{active} активных")).size(14.0).color(egui::Color32::from_gray(225)));
+                        if overdue > 0 {
+                            ui.label(egui::RichText::new(format!("{overdue} просрочено")).size(13.0).color(egui::Color32::from_rgb(245, 165, 155)));
+                        }
+                        ui.separator();
+                        let next: Vec<String> = self.tasks.iter().filter(|t| !t.done).take(2).map(|t| t.title.clone()).collect();
+                        for title in next {
+                            ui.add_sized([150.0, 30.0], egui::Label::new(egui::RichText::new(title).size(11.0).color(egui::Color32::from_gray(190))).truncate());
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("Открыть  ↗").clicked() {
+                                self.dock_expanded = true;
+                                resize_dock(ctx, true);
+                            }
+                        });
                     });
-            }
+                });
+            return;
         }
+        egui::TopBottomPanel::top("dock_collapse").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("TEOKY CONTROL").strong().color(egui::Color32::WHITE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Свернуть в Dock").clicked() {
+                        self.dock_expanded = false;
+                        resize_dock(ctx, false);
+                    }
+                });
+            });
+        });
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(egui::Color32::from_rgba_unmultiplied(12, 14, 19, 42)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30))).rounding(egui::Rounding::same(20.0)).inner_margin(egui::Margin::same(20.0)))
             .show(ctx, |ui| {
@@ -994,4 +1027,19 @@ fn apply_native_glass_backdrop() {
     }
 
     applied.store(true, Ordering::Relaxed);
+}
+
+#[cfg(target_os = "windows")]
+fn resize_dock(ctx: &egui::Context, expanded: bool) {
+    #[link(name = "user32")]
+    extern "system" { fn GetSystemMetrics(index: i32) -> i32; }
+    let (sw, sh) = unsafe { (GetSystemMetrics(0) as f32, GetSystemMetrics(1) as f32) };
+    let (w, h) = if expanded { (560.0_f32, 680.0_f32) } else { (sw.min(1040.0), 104.0_f32) };
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2((sw-w)*0.5, sh-h)));
+}
+#[cfg(not(target_os = "windows"))]
+fn resize_dock(ctx: &egui::Context, expanded: bool) {
+    let (w,h) = if expanded {(560.0,680.0)} else {(1040.0,104.0)};
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w,h)));
 }
