@@ -7,7 +7,7 @@ use tasks::{Task, TaskStore};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
-        Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{BOOL, COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::{Dwm::{DwmSetWindowAttribute, DWMWINDOWATTRIBUTE}, Gdi::*},
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::*,
@@ -43,7 +43,7 @@ unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, height: i32, w
     let wide: Vec<u16> = value.encode_utf16().collect();
     let old = SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, color);
+    SetTextColor(hdc, COLORREF(color));
     TextOutW(hdc, x, y, &wide);
     SelectObject(hdc, old);
 }
@@ -79,7 +79,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     for (i, task) in s.tasks.iter().enumerate() {
                         let y = TOP + i as i32 * ROW;
                         let color = if task.done { 0x008acb75 } else { 0x00d7d2ca };
-                        let pen = CreatePen(PS_SOLID, 1, color);
+                        let pen = CreatePen(PS_SOLID, 1, COLORREF(color));
                         let old_pen = SelectObject(hdc, pen);
                         let old_brush = SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
                         let _ = RoundRect(hdc, 24, y + 3, 43, y + 22, 5, 5);
