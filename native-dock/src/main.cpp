@@ -67,9 +67,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_renderer) g_renderer->Render();
         return 0;
     }
-    case WM_TIMER:
-        if (g_renderer) g_renderer->Render();
-        return 0;
     case kTrayMessage:
         if (lp == WM_RBUTTONUP) ShowTrayMenu(hwnd);
         if (lp == WM_LBUTTONUP) { ShowWindow(hwnd, SW_SHOWNOACTIVATE); PlaceDock(hwnd); }
@@ -82,7 +79,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         ShowWindow(hwnd, SW_HIDE);
         return 0;
     case WM_DESTROY:
-        KillTimer(hwnd, 1);
         RemoveTrayIcon();
         if (g_renderer) { g_renderer->Shutdown(); g_renderer.reset(); }
         PostQuitMessage(0);
@@ -119,7 +115,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     PlaceDock(hwnd);
-    SetTimer(hwnd, 1, 16, nullptr);
+    g_renderer->Render();
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
