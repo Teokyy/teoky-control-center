@@ -34,7 +34,8 @@ fn state() -> Option<Rc<RefCell<State>>> {
 }
 fn reload(hwnd: HWND) {
     if let Some(s) = state() {
-        if let Ok(tasks) = s.borrow().store.list() { s.borrow_mut().tasks = tasks; }
+        let tasks = { s.borrow().store.list().ok() };
+        if let Some(tasks) = tasks { s.borrow_mut().tasks = tasks; }
     }
     unsafe { let _ = InvalidateRect(hwnd, None, true); }
 }
