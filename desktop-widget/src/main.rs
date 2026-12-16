@@ -1,5 +1,3 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 mod tasks;
 
 use std::{cell::RefCell, mem::size_of, rc::Rc};
@@ -156,35 +154,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }
 }
-unsafe extern "system" fn find_desktop_host(top: HWND, data: LPARAM) -> BOOL {
-    let view = FindWindowExW(top, HWND(std::ptr::null_mut()), w!("SHELLDLL_DefView"), PCWSTR::null()).unwrap_or_default();
-    if !view.0.is_null() {
-        let worker = FindWindowExW(HWND(std::ptr::null_mut()), top, w!("WorkerW"), PCWSTR::null()).unwrap_or_default();
-        if !worker.0.is_null() {
-            *(data.0 as *mut HWND) = worker;
-            return BOOL(0);
-        }
-    }
-    BOOL(1)
-}
-unsafe fn attach_to_desktop(hwnd: HWND) {
-    let progman = FindWindowW(w!("Progman"), PCWSTR::null()).unwrap_or_default();
-    if !progman.0.is_null() {
-        let mut result = 0usize;
-        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1),
-            SMTO_NORMAL, 1000, Some(&mut result));
-    }
-    let mut host = HWND(std::ptr::null_mut());
-    let _ = EnumWindows(Some(find_desktop_host), LPARAM(&mut host as *mut HWND as isize));
-    if host.0.is_null() { host = progman; }
-    if !host.0.is_null() {
-        let _ = SetParent(hwnd, host);
-        let _ = SetWindowPos(hwnd, HWND(std::ptr::null_mut()), 40, 80, WIDTH, HEIGHT,
-            SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-    }
-}
 fn main() {
-    let store = TaskStore::open().expect("cannot open TEOKY task database");
+    let store = match TaskStore::open() {
+        Ok(store) => store,
+        Err(error) => {
+            let message = format!("Не удалось открыть базу задач TEOKY:\n{error}");
+            let wide: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+            unsafe { let _ = MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("TEOKY — ошибка запуска"), MB_ICONERROR | MB_OK); }
+            return;
+        }
+    };
     let tasks = store.list().unwrap_or_default();
     STATE.with(|slot| *slot.borrow_mut() = Some(Rc::new(RefCell::new(State {
         store, tasks, input: String::new(), adding: false
@@ -199,10 +178,16 @@ fn main() {
             ..Default::default()
         };
         RegisterClassW(&wc);
-        let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, CLASS, w!("TEOKY — Сегодня"),
-            WS_POPUP, 40, 80, WIDTH, HEIGHT, None, None, instance, None)
-            .expect("CreateWindowExW");
-        attach_to_desktop(hwnd);
+        let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, CLASS, w!("TEOKY — Сегодня"),
+            WS_POPUP, 40, 80, WIDTH, HEIGHT, None, None, instance, None) {
+            Ok(hwnd) => hwnd,
+            Err(error) => {
+                let message = format!("Не удалось создать окно TEOKY:\n{error}");
+                let wide: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+                let _ = MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("TEOKY — ошибка запуска"), MB_ICONERROR | MB_OK);
+                return;
+            }
+        };
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = UpdateWindow(hwnd);
         let mut msg = MSG::default();
