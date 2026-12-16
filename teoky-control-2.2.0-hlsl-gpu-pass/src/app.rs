@@ -193,32 +193,7 @@ impl TeokyApp {
         });
         ui.add_space(12.0);
         ui.separator();
-        #[cfg(target_os = "windows")]
-        egui::CollapsingHeader::new("НАСТРОЙКИ СТЕКЛА")
-            .default_open(false)
-            .show(ui, |ui| {
-                ui.label(egui::RichText::new("Материал Liquid Glass").size(11.0).color(egui::Color32::from_gray(155)));
-                ui.add(egui::Slider::new(&mut self.glass_settings.refraction, 0.0..=1.0).text("Преломление"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.blur_radius, 0.0..=8.0).text("Размытие"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.tint_strength, 0.0..=1.0).text("Тонировка"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.rim_strength, 0.0..=2.0).text("Кромка"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.ior, 0.0..=0.15).text("Оптическая кривизна"));
-                ui.separator();
-                ui.label(egui::RichText::new("Дополнительные параметры материала").size(10.0).color(egui::Color32::from_gray(145)));
-                ui.add(egui::Slider::new(&mut self.glass_settings.lens, 0.0..=1.0).text("Lens / линза"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.radius, 0.0..=64.0).text("Radius / радиус"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.lod, 0.0..=4.0).text("LOD / детализация"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.bezier, 0.0..=1.0).text("Bezier / форма края"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.brightness, 0.0..=2.0).text("Brightness / яркость"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.saturation, 0.0..=2.0).text("Saturation / насыщенность"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.chroma, 0.0..=1.0).text("Chroma / хроматизм"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.veil, 0.0..=1.0).text("Veil / вуаль"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.specular, 0.0..=2.0).text("Specular / блик"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.shadow, 0.0..=1.0).text("Shadow / тень"));
-                ui.add(egui::Slider::new(&mut self.glass_settings.bulge, 0.0..=1.0).text("Bulge / выпуклость"));
-                self.glass_settings.clamp();
-                self.glass_renderer.set_settings(self.glass_settings);
-            });
+
     }
 
     fn nav(&mut self, ui: &mut egui::Ui) {
