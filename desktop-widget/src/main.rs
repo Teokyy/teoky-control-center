@@ -171,7 +171,7 @@ unsafe fn attach_to_desktop(hwnd: HWND) {
     let progman = FindWindowW(w!("Progman"), PCWSTR::null()).unwrap_or_default();
     if !progman.0.is_null() {
         let mut result = 0usize;
-        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD, LPARAM(1),
+        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1),
             SMTO_NORMAL, 1000, Some(&mut result));
     }
     let mut host = HWND(std::ptr::null_mut());
