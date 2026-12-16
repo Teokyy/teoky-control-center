@@ -1,0 +1,29 @@
+name: TEOKY Desktop Widget
+on:
+  push:
+    branches: [rewrite/rust-desktop-widget]
+    paths: ['desktop-widget/**', '.github/workflows/desktop-widget.yml']
+  pull_request:
+    paths: ['desktop-widget/**', '.github/workflows/desktop-widget.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check
+        run: cargo check --manifest-path desktop-widget/Cargo.toml
+      - name: Test
+        run: cargo test --manifest-path desktop-widget/Cargo.toml
+      - name: Release build
+        run: cargo build --release --manifest-path desktop-widget/Cargo.toml
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path desktop-widget/target/release/teoky-desktop-widget.exe -DestinationPath TEOKY-Desktop-Widget-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TEOKY-Desktop-Widget-Windows-x64
+          path: TEOKY-Desktop-Widget-Windows-x64.zip
+          retention-days: 14
