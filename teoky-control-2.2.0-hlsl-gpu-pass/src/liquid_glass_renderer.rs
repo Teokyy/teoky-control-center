@@ -123,7 +123,7 @@ impl GlRenderer {
                 glow::TEXTURE_2D, 0, 0, 0,
                 frame.width as i32, frame.height as i32,
                 glow::RGBA, glow::UNSIGNED_BYTE,
-                glow::PixelUnpackData::Slice(Some(&frame.rgba)),
+                glow::PixelUnpackData::Slice(&frame.rgba),
             );
         }
 
