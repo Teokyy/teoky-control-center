@@ -328,7 +328,7 @@ impl TeokyApp {
                 }
                 ui.vertical(|ui| {
                     let color = if task.done { egui::Color32::from_gray(120) } else { egui::Color32::WHITE };
-                    ui.label(egui::RichText::new(&task.title).color(color).strikethrough(task.done));
+                    ui.label(if task.done { egui::RichText::new(&task.title).color(color).strikethrough() } else { egui::RichText::new(&task.title).color(color) });
                     let mut subtitle = if task.project.is_empty() { task.priority.label().to_string() } else { format!("{} · {}", task.project, task.priority.label()) };
                     if let Some(due) = &task.due_at {
                         if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(due) { subtitle.push_str(&format!(" · до {}", dt.with_timezone(&Local).format("%d.%m %H:%M"))); }
@@ -710,7 +710,7 @@ impl eframe::App for TeokyApp {
             }
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(egui::Color32::from_rgba_unmultiplied(12, 14, 19, 42)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30))).corner_radius(egui::CornerRadius::same(20)).inner_margin(egui::Margin::same(20)))
+            .frame(egui::Frame::none().fill(egui::Color32::from_rgba_unmultiplied(12, 14, 19, 42)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30))).rounding(egui::Rounding::same(20)).inner_margin(egui::Margin::same(20.0)))
             .show(ctx, |ui| {
                 self.header(ui);
                 self.nav(ui);
@@ -851,23 +851,23 @@ fn configure_style(ctx: &egui::Context) {
 
     style.visuals.window_stroke = egui::Stroke::new(
         1.0, egui::Color32::from_rgba_unmultiplied(245, 248, 255, 34));
-    style.visuals.window_corner_radius = egui::CornerRadius::same(18);
-    style.visuals.menu_corner_radius = egui::CornerRadius::same(14);
-    style.visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(15);
-    style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(11);
-    style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(11);
-    style.visuals.widgets.active.corner_radius = egui::CornerRadius::same(11);
-    style.visuals.widgets.open.corner_radius = egui::CornerRadius::same(11);
+    style.visuals.window_corner_radius = egui::Rounding::same(18);
+    style.visuals.menu_corner_radius = egui::Rounding::same(14);
+    style.visuals.widgets.noninteractive.rounding = egui::Rounding::same(15);
+    style.visuals.widgets.inactive.rounding = egui::Rounding::same(11);
+    style.visuals.widgets.hovered.rounding = egui::Rounding::same(11);
+    style.visuals.widgets.active.rounding = egui::Rounding::same(11);
+    style.visuals.widgets.open.rounding = egui::Rounding::same(11);
 
     style.spacing.item_spacing = egui::vec2(10.0, 10.0);
     style.spacing.button_padding = egui::vec2(13.0, 8.0);
-    style.spacing.window_margin = egui::Margin::same(18);
+    style.spacing.window_margin = egui::Margin::same(18.0);
     style.animation_time = 0.16;
     ctx.set_style(style);
 }
 
 fn stat_card(ui: &mut egui::Ui, label: &str, value: &str, accent: egui::Color32) {
-    egui::Frame::group(ui.style()).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+    egui::Frame::group(ui.style()).inner_margin(egui::Margin::symmetric(14.0, 12.0)).show(ui, |ui| {
         ui.set_min_width(150.0);
         ui.label(egui::RichText::new(label).size(9.0).strong().color(egui::Color32::from_gray(151)));
         ui.add_space(2.0);
