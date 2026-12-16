@@ -95,6 +95,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         let label = if task.done { format!("✓ {}", task.title) } else { task.title.clone() };
                         text(hdc, 54, y + 2, &label,
                             if task.done { COLORREF(0x009b9b9b) } else { COLORREF(0x00ffffff) }, 14, 500);
+                        if let Some(due) = &task.due_at {
+                            text(hdc, 54, y + 19, due, COLORREF(0x00aaa49d), 10, 400);
+                        }
                     }
                 }
                 if s.adding {
@@ -115,8 +118,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 if y >= TOP && y < TOP + ROW * s.tasks.len() as i32 {
                     let idx = ((y - TOP) / ROW) as usize;
                     if let Some(task) = s.tasks.get(idx) {
-                        let id = task.id;
-                        let _ = s.store.toggle(id);
+                        let id = task.id.clone();
+                        let _ = s.store.toggle(&id);
                     }
                 }
             }
