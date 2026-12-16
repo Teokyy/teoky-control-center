@@ -112,7 +112,7 @@ impl GlRenderer {
             gl.tex_image_2d(
                 glow::TEXTURE_2D, 0, glow::RGBA8 as i32,
                 frame.width as i32, frame.height as i32, 0,
-                glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&frame.rgba)),
+                glow::RGBA, glow::UNSIGNED_BYTE, Some(&frame.rgba),
             );
             self.last_dimensions = (frame.width, frame.height);
         } else {
@@ -131,7 +131,7 @@ impl GlRenderer {
         gl.active_texture(glow::TEXTURE0);
         gl.bind_texture(glow::TEXTURE_2D, Some(self.texture));
         gl.uniform_1_i32(Some(&self.u_scene), 0);
-        gl.uniform_2_f32(Some(&self.u_viewport_size), info.viewport.width_px as f32, info.viewport.height_px as f32);
+        gl.uniform_2_f32(Some(&self.u_viewport_size), info.viewport.width(), info.viewport.height());
         gl.uniform_1_f32(Some(&self.u_refraction), settings.refraction);
         gl.uniform_1_f32(Some(&self.u_blur_radius), settings.blur_radius);
         gl.uniform_1_f32(Some(&self.u_tint_strength), settings.tint_strength);
@@ -178,7 +178,7 @@ pub fn callback(
             let gl = painter.gl();
             let mut slot = match renderer_state.inner.lock() { Ok(slot) => slot, Err(_) => return };
             if slot.is_none() {
-                match unsafe { GlRenderer::new(gl) } {
+                match unsafe { GlRenderer::new(gl.as_ref()) } {
                     Ok(created) => *slot = Some(created),
                     Err(error) => { eprintln!("{error}"); return; }
                 }
@@ -188,7 +188,7 @@ pub fn callback(
                 unsafe {
                     gl.enable(glow::BLEND);
                     gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
-                    renderer.paint(gl, &frame, info, settings);
+                    renderer.paint(gl.as_ref(), &frame, info, settings);
                     gl.disable(glow::BLEND);
                 }
             }
