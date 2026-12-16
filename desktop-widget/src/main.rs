@@ -42,12 +42,12 @@ unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, _height: i32, 
     let old = SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
     // Use an opaque background matching the card. This avoids the black text
     // rectangles seen when the DWM backdrop is unavailable or not initialized.
-    let old_mode = SetBkMode(hdc, OPAQUE);
+    let _ = SetBkMode(hdc, OPAQUE);
     let old_color = SetBkColor(hdc, COLORREF(0x00252220));
     SetTextColor(hdc, COLORREF(color));
     let _ = TextOutW(hdc, x, y, &wide);
     SetBkColor(hdc, old_color);
-    SetBkMode(hdc, old_mode);
+    let _ = SetBkMode(hdc, TRANSPARENT);
     SelectObject(hdc, old);
 }
 unsafe fn configure_glass(hwnd: HWND) {
