@@ -318,8 +318,10 @@ impl TeokyApp {
         ui.add_space(4.0);
 
         let tasks = self.tasks.clone();
-        for task in tasks.iter().filter(|t| (self.show_completed || !t.done)
-            && (self.filter_project.is_empty() || t.project == self.filter_project)) {
+        let show_completed = self.show_completed;
+        let filter_project = self.filter_project.clone();
+        for task in tasks.iter().filter(|t| (show_completed || !t.done)
+            && (filter_project.is_empty() || t.project == filter_project)) {
             ui.horizontal(|ui| {
                 let mut checked = task.done;
                 if ui.checkbox(&mut checked, "").changed() {
@@ -710,7 +712,7 @@ impl eframe::App for TeokyApp {
             }
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(egui::Color32::from_rgba_unmultiplied(12, 14, 19, 42)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30))).rounding(egui::Rounding::same(20)).inner_margin(egui::Margin::same(20.0)))
+            .frame(egui::Frame::none().fill(egui::Color32::from_rgba_unmultiplied(12, 14, 19, 42)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30))).rounding(egui::Rounding::same(20.0)).inner_margin(egui::Margin::same(20.0)))
             .show(ctx, |ui| {
                 self.header(ui);
                 self.nav(ui);
@@ -851,13 +853,11 @@ fn configure_style(ctx: &egui::Context) {
 
     style.visuals.window_stroke = egui::Stroke::new(
         1.0, egui::Color32::from_rgba_unmultiplied(245, 248, 255, 34));
-    style.visuals.window_corner_radius = egui::Rounding::same(18);
-    style.visuals.menu_corner_radius = egui::Rounding::same(14);
-    style.visuals.widgets.noninteractive.rounding = egui::Rounding::same(15);
-    style.visuals.widgets.inactive.rounding = egui::Rounding::same(11);
-    style.visuals.widgets.hovered.rounding = egui::Rounding::same(11);
-    style.visuals.widgets.active.rounding = egui::Rounding::same(11);
-    style.visuals.widgets.open.rounding = egui::Rounding::same(11);
+    style.visuals.widgets.noninteractive.rounding = egui::Rounding::same(15.0);
+    style.visuals.widgets.inactive.rounding = egui::Rounding::same(11.0);
+    style.visuals.widgets.hovered.rounding = egui::Rounding::same(11.0);
+    style.visuals.widgets.active.rounding = egui::Rounding::same(11.0);
+    style.visuals.widgets.open.rounding = egui::Rounding::same(11.0);
 
     style.spacing.item_spacing = egui::vec2(10.0, 10.0);
     style.spacing.button_padding = egui::vec2(13.0, 8.0);
