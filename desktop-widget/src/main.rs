@@ -43,16 +43,23 @@ fn panel_height(task_count: usize, adding: bool, has_error: bool) -> i32 {
 }
 fn reload(hwnd: HWND) {
     if let Some(s) = state() {
-        match s.borrow().store.list() {
+        // Finish the immutable SQLite/state borrow before taking a mutable borrow.
+        // Keeping the query result outside the match avoids RefCell borrow overlap.
+        let result = { s.borrow().store.list() };
+        match result {
             Ok(tasks) => {
-                let mut state = s.borrow_mut();
-                state.tasks = tasks;
+                let mut current = s.borrow_mut();
+                current.tasks = tasks;
+                current.error = None;
             }
             Err(error) => {
-                s.borrow_mut().error = Some(format!("Не удалось прочитать задачи: {error}"))
+                s.borrow_mut().error = Some(format!("Не удалось прочитать задачи: {error}"));
             }
         }
-        let s = s.borrow();
+        let height = {
+            let current = s.borrow();
+            panel_height(current.tasks.len(), current.adding, current.error.is_some())
+        };
         unsafe {
             let _ = SetWindowPos(
                 hwnd,
@@ -60,7 +67,7 @@ fn reload(hwnd: HWND) {
                 0,
                 0,
                 WIDTH,
-                panel_height(s.tasks.len(), s.adding, s.error.is_some()),
+                height,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             );
         }
@@ -339,12 +346,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_KILLFOCUS => {
             if let Some(s) = state() {
-                let mut s = s.borrow_mut();
-                if s.adding {
-                    s.adding = false;
+                let mut current = s.borrow_mut();
+                if current.adding {
+                    current.adding = false;
+                    current.input.clear();
                 }
             }
-            let _ = InvalidateRect(hwnd, None, true);
+            // Recalculate the compact panel height after dismissing the editor.
+            reload(hwnd);
             LRESULT(0)
         }
         WM_NCHITTEST => {
