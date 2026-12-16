@@ -188,19 +188,7 @@ impl TeokyApp {
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(egui::RichText::new("● LOCAL").size(10.0).color(egui::Color32::from_rgb(110, 190, 145)));
-                #[cfg(target_os = "windows")]
-                ui.label(egui::RichText::new(if self.native_d3d11.is_some() { "● D3D11 READY" } else { "○ D3D11 OFF" }).size(9.0).color(egui::Color32::from_gray(155))).on_hover_text(&self.native_d3d11_status);
-                #[cfg(target_os = "windows")]
-                {
-                    ui.separator();
-                    if ui.small_button(if self.liquid_glass_enabled { "Стекло: ВКЛ" } else { "Стекло: ВЫКЛ" }).clicked() {
-                        self.liquid_glass_enabled = !self.liquid_glass_enabled;
-                        self.desktop_capture.set_enabled(self.liquid_glass_enabled);
-                        if !self.liquid_glass_enabled {
-                            if let Ok(mut scene) = self.desktop_scene.lock() { scene.latest = None; }
-                        }
-                    }
-                }
+
             });
         });
         ui.add_space(12.0);
