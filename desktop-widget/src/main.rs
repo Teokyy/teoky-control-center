@@ -37,12 +37,17 @@ fn reload(hwnd: HWND) {
     }
     unsafe { let _ = InvalidateRect(hwnd, None, true); }
 }
-unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, height: i32, weight: i32) {
+unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: u32, _height: i32, _weight: i32) {
     let wide: Vec<u16> = value.encode_utf16().collect();
     let old = SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
-    SetBkMode(hdc, TRANSPARENT);
+    // Use an opaque background matching the card. This avoids the black text
+    // rectangles seen when the DWM backdrop is unavailable or not initialized.
+    let old_mode = SetBkMode(hdc, OPAQUE);
+    let old_color = SetBkColor(hdc, COLORREF(0x00252220));
     SetTextColor(hdc, COLORREF(color));
-    TextOutW(hdc, x, y, &wide);
+    let _ = TextOutW(hdc, x, y, &wide);
+    SetBkColor(hdc, old_color);
+    SetBkMode(hdc, old_mode);
     SelectObject(hdc, old);
 }
 unsafe fn configure_glass(hwnd: HWND) {
@@ -62,7 +67,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let hdc = BeginPaint(hwnd, &mut ps);
             let mut rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut rc);
-            // Keep the client transparent so the DWM system backdrop remains visible.
+            // Paint every frame explicitly; never leave stale pixels from a prior frame.
+            let card = CreateSolidBrush(COLORREF(0x00252220));
+            let _ = FillRect(hdc, &rc, card);
+            let _ = DeleteObject(HGDIOBJ(card.0));
             text(hdc, 24, 22, "TEOKY", 0x00ffffff, 17, 700);
             text(hdc, 24, 55, "Сегодня", 0x00ffffff, 29, 600);
             if let Some(s) = state() {
@@ -148,7 +156,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let _ = InvalidateRect(hwnd, None, true);
             LRESULT(0)
         }
-        WM_ERASEBKGND => LRESULT(1),
+        WM_ERASEBKGND => {
+            // WM_PAINT owns the complete client-area background.
+            LRESULT(1)
+        },
         WM_CLOSE => { let _ = ShowWindow(hwnd, SW_HIDE); LRESULT(0) }
         WM_DESTROY => { PostQuitMessage(0); LRESULT(0) }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
