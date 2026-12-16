@@ -34,10 +34,11 @@ impl TaskStore {
               );
               CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY, value TEXT NOT NULL
-              );"
+              );",
         )?;
         let mut stmt = db.prepare("PRAGMA table_info(tasks)")?;
-        let cols = stmt.query_map([], |r| r.get::<_, String>(1))?
+        let cols = stmt
+            .query_map([], |r| r.get::<_, String>(1))?
             .collect::<Result<Vec<_>>>()?;
         drop(stmt);
         if !cols.iter().any(|c| c == "due_at") {
@@ -54,29 +55,36 @@ impl TaskStore {
             "SELECT id,title,due_at,done FROM tasks
              ORDER BY done ASC,
              CASE priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END,
-             due_at IS NULL, due_at ASC, created_at DESC LIMIT 8"
+             due_at IS NULL, due_at ASC, created_at DESC LIMIT 4",
         )?;
-        let rows = stmt.query_map([], |r| Ok(Task {
-            id: r.get(0)?, title: r.get(1)?,
-            due_at: r.get(2)?, done: r.get::<_, i64>(3)? != 0
-        }))?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Task {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                due_at: r.get(2)?,
+                done: r.get::<_, i64>(3)? != 0,
+            })
+        })?;
         rows.collect()
     }
 
     pub fn add(&self, title: &str) -> Result<()> {
         let title = title.trim();
-        if title.is_empty() { return Ok(()); }
+        if title.is_empty() {
+            return Ok(());
+        }
         self.0.execute(
             "INSERT INTO tasks (id,title,project,priority,done,created_at,due_at)
              VALUES (?1,?2,'','Normal',0,?3,NULL)",
-            params![Uuid::new_v4().to_string(), title, Utc::now().to_rfc3339()]
+            params![Uuid::new_v4().to_string(), title, Utc::now().to_rfc3339()],
         )?;
         Ok(())
     }
 
     pub fn toggle(&self, id: &str) -> Result<()> {
         self.0.execute(
-            "UPDATE tasks SET done = CASE done WHEN 0 THEN 1 ELSE 0 END WHERE id=?1", [id]
+            "UPDATE tasks SET done = CASE done WHEN 0 THEN 1 ELSE 0 END WHERE id=?1",
+            [id],
         )?;
         Ok(())
     }
@@ -85,7 +93,8 @@ impl TaskStore {
         self.0.query_row(
             "SELECT COALESCE(SUM(CASE WHEN done=0 THEN 1 ELSE 0 END),0),
                     COALESCE(SUM(CASE WHEN done=1 THEN 1 ELSE 0 END),0) FROM tasks",
-            [], |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u32))
+            [],
+            |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u32)),
         )
     }
 
