@@ -44,7 +44,7 @@ unsafe fn text(hdc: HDC, x: i32, y: i32, value: &str, color: COLORREF, height: i
     let font = CreateFontW(height, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_DONTCARE, w!("Segoe UI"));
-    let old = SelectObject(hdc, font);
+    let old = SelectObject(hdc, HGDIOBJ(font.0));
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, color);
     TextOutW(hdc, x, y, &wide);
@@ -68,9 +68,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let hdc = BeginPaint(hwnd, &mut ps);
             let mut rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut rc);
-            let brush = CreateSolidBrush(COLORREF(0x00231f1b));
-            let _ = FillRect(hdc, &rc, brush);
-            let _ = DeleteObject(HGDIOBJ(brush.0));
+            // Keep the client transparent so the DWM system backdrop remains visible.
             text(hdc, 24, 22, "TEOKY", COLORREF(0x00ffffff), 17, 700);
             text(hdc, 24, 55, "Сегодня", COLORREF(0x00ffffff), 29, 600);
             if let Some(s) = state() {
@@ -131,8 +129,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut s = s.borrow_mut();
                 match wp.0 as u32 {
                     0x4e if !s.adding => { s.adding = true; s.input.clear(); }
-                    VK_ESCAPE => { s.adding = false; s.input.clear(); }
-                    VK_RETURN if s.adding => {
+                    x if x == VK_ESCAPE.0 as u32 => { s.adding = false; s.input.clear(); }
+                    x if x == VK_RETURN.0 as u32 && s.adding => {
                         let title = s.input.clone();
                         let _ = s.store.add(&title);
                         s.input.clear();
